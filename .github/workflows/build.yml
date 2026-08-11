@@ -1,41 +1,43 @@
-name: Windows编译打包QuickInput
+name: Windows离线Qt编译打包
 on:
   push:
     branches: [ main ]
-  workflow_dispatch: # 支持手动点击运行
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: 拉取仓库全部源码
+      - name: 拉取完整仓库源码（含离线Qt压缩包）
         uses: actions/checkout@v4
 
-      - name: 配置MSVC编译环境
+      - name: 配置MSVC 2022编译环境
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: 安装Qt6（匹配本机6.11.1版本）
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.11.1'
-          host: 'windows'
-          target: 'desktop'
-          arch: 'win64_msvc2022_64'
-          modules: 'qtbase qtwidgets'
-          cache: true
+      - name: 解压离线Qt 6.11.1
+        shell: powershell
+        run: |
+          Expand-Archive -Path ./qt_offline/qt6.11.1-msvc2022_64.zip -DestinationPath D:\qt_offline_env -Force
 
-      - name: MSVC编译Release版本
+      - name: 注入Qt环境变量
+        shell: powershell
+        run: |
+          $env:QTDIR="D:\qt_offline_env\msvc2022_64"
+          echo "QTDIR=$env:QTDIR" | Out-File -FilePath $env:GITHUB_ENV -Append
+          echo "$env:QTDIR\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: 编译项目Release x64
         run: msbuild QuickInput.sln /p:Configuration=Release /p:Platform=x64 /m
 
-      - name: 整理成品文件
+      - name: 整理可执行文件
         shell: cmd
         run: |
           mkdir ReleasePackage
           copy x64\Release\*.exe ReleasePackage\
           copy res\*.ico ReleasePackage\
 
-      - name: 上传编译成品（Artifacts可下载）
+      - name: 上传成品程序
         uses: actions/upload-artifact@v4
         with:
-          name: QuickInput-成品程序
+          name: QuickInput-离线编译成品
           path: ReleasePackage/**
