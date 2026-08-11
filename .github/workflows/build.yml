@@ -14,10 +14,10 @@ jobs:
       - name: 配置MSVC编译环境
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: 安装Qt6（按需匹配你本地Qt版本，示例6.8.2）
+      - name: 安装Qt6（匹配本机6.11.1版本）
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.2'
+          version: '6.11.1'
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2022_64'
@@ -28,6 +28,7 @@ jobs:
         run: msbuild QuickInput.sln /p:Configuration=Release /p:Platform=x64 /m
 
       - name: 整理成品文件
+        shell: cmd
         run: |
           mkdir ReleasePackage
           copy x64\Release\*.exe ReleasePackage\
