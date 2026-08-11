@@ -1,0 +1,40 @@
+name: Windows编译打包QuickInput
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: # 支持手动点击运行
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 拉取仓库全部源码
+        uses: actions/checkout@v4
+
+      - name: 配置MSVC编译环境
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: 安装Qt6（按需匹配你本地Qt版本，示例6.8.2）
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtbase qtwidgets'
+          cache: true
+
+      - name: MSVC编译Release版本
+        run: msbuild QuickInput.sln /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: 整理成品文件
+        run: |
+          mkdir ReleasePackage
+          copy x64\Release\*.exe ReleasePackage\
+          copy res\*.ico ReleasePackage\
+
+      - name: 上传编译成品（Artifacts可下载）
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickInput-成品程序
+          path: ReleasePackage/**
