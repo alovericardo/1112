@@ -1,43 +1,45 @@
-name: Windows离线Qt编译打包
+name: QuickInput 云端全量编译
 on:
   push:
     branches: [ main ]
-  workflow_dispatch:
+  workflow_dispatch: # 网页可以手动点按钮直接编译，不用提交代码
 
 jobs:
-  build:
+  build_windows:
     runs-on: windows-latest
     steps:
-      - name: 拉取完整仓库源码（含离线Qt压缩包）
+      - name: 拉取仓库源码
         uses: actions/checkout@v4
 
-      - name: 配置MSVC 2022编译环境
-        uses: ilammy/msvc-dev-cmd@v1
+      # 云端自动下载安装 Qt6.8.3，本机完全不需要任何Qt
+      - name: 云端部署 Qt 6.8.3
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          arch: win64_msvc2022_64
+          aqtversion: ==3.1.*
 
-      - name: 解压离线Qt 6.11.1
-        shell: powershell
-        run: |
-          Expand-Archive -Path ./qt_offline/qt6.11.1-msvc2022_64.zip -DestinationPath D:\qt_offline_env -Force
+      # 开启MSVC编译器环境（云端虚拟机自带VS编译器）
+      - name: 加载MSVC编译环境
+        uses: ilammy/msvc-devshell-action@v2
+        with:
+          arch: x64
 
-      - name: 注入Qt环境变量
-        shell: powershell
-        run: |
-          $env:QTDIR="D:\qt_offline_env\msvc2022_64"
-          echo "QTDIR=$env:QTDIR" | Out-File -FilePath $env:GITHUB_ENV -Append
-          echo "$env:QTDIR\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      # CMake配置项目，源码目录为 source
+      - name: CMake项目配置
+        run: cmake -B build -S source -DCMAKE_PREFIX_PATH=${{env.QT6_INSTALL_PREFIX}}
 
-      - name: 编译项目Release x64
-        run: msbuild QuickInput.sln /p:Configuration=Release /p:Platform=x64 /m
+      # 编译Release版本可执行程序
+      - name: CMake编译生成exe
+        run: cmake --build build --config Release
 
-      - name: 整理可执行文件
-        shell: cmd
-        run: |
-          mkdir ReleasePackage
-          copy x64\Release\*.exe ReleasePackage\
-          copy res\*.ico ReleasePackage\
+      # windeployqt自动拷贝全部Qt依赖dll
+      - name: Qt部署依赖文件
+        run: windeployqt build\Release\QuickInput.exe
 
-      - name: 上传成品程序
+      # 输出成品压缩包，编译结束后下载
+      - name: 上传编译成品
         uses: actions/upload-artifact@v4
         with:
-          name: QuickInput-离线编译成品
-          path: ReleasePackage/**
+          name: QuickInput_Win成品
+          path: build/Release/**
